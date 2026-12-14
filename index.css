@@ -844,8 +844,8 @@ img {
    they actually start, so the layer only exists while it's needed. */
 .sr {
     opacity: 0;
-    transform: translateY(22px) scale(0.98);
-    transition: opacity 0.65s var(--ease-out-expo), transform 0.65s var(--ease-out-expo);
+    transform: translateY(28px) scale(0.985);
+    transition: opacity 0.9s var(--ease-out-expo), transform 1s var(--ease-out-expo);
 }
 
 .sr.visible {

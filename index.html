@@ -41,7 +41,7 @@
     <link rel="preconnect" href="https://raw.githubusercontent.com">
     <link rel="dns-prefetch" href="https://raw.githubusercontent.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=block" rel="stylesheet">
-    <link rel="stylesheet" href="./index.css?v=20">
+    <link rel="stylesheet" href="./index.css?v=21">
 
     <!-- Marked.js for markdown parsing -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
@@ -1775,12 +1775,33 @@
         const isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
         let lenis = null;
 
+        // Programmatic jumps (nav links, back-to-top): ease-in-out with a
+        // duration that scales with distance, so a short hop doesn't crawl
+        // and a Home -> Contact jump doesn't whip past in 1.2s.
+        const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        function lenisJumpTo(target) {
+            const distance = typeof target === 'number'
+                ? Math.abs(target - window.scrollY)
+                : Math.abs(target.getBoundingClientRect().top);
+            const duration = Math.min(2, Math.max(0.9, 0.7 + distance / 2500));
+            lenis.scrollTo(target, { duration, easing: easeInOutCubic });
+        }
+
         function initSmoothScroll() {
             if (window.Lenis && !prefersReducedMotion && !isTouchDevice) {
                 lenis = new Lenis({
-                    duration: 1.2,
-                    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-                    wheelMultiplier: 0.9,
+                    // Continuous inertia (lerp) instead of a fixed-duration
+                    // ease. With `duration` set, every wheel tick restarts a
+                    // short expo-out animation (snap, then stop). With `lerp`
+                    // the scroll position chases the target by a fixed
+                    // fraction each frame, so successive wheel ticks blend
+                    // into one long, fluid glide — the Framer-style feel.
+                    // TUNE HERE: lower = floatier/heavier (0.06), higher =
+                    // snappier (0.12). `duration`/`easing` must stay unset,
+                    // since duration overrides lerp.
+                    lerp: 0.08,
+                    smoothWheel: true,
+                    wheelMultiplier: 1,
                     touchMultiplier: 1.2,
                     // Modal/cert bodies (.modal-body, .resume-modal-body,
                     // .cert-modal-body) keep their own native wheel scroll
@@ -2035,7 +2056,7 @@
                 // Lenis reads the target's own scroll-margin-top (already tuned
                 // to clear the fixed navbar) automatically — passing it again
                 // as `offset` would double it and land sections too low.
-                lenis.scrollTo(target, { duration: 1.2 });
+                lenisJumpTo(target);
             } else {
                 target.scrollIntoView({
                     behavior: 'smooth',
@@ -2628,7 +2649,7 @@
         if (backToTopBtn) {
             backToTopBtn.addEventListener('click', () => {
                 if (lenis) {
-                    lenis.scrollTo(0, { duration: 1.2 });
+                    lenisJumpTo(0);
                 } else {
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 }

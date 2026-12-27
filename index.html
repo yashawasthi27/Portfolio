@@ -1740,26 +1740,6 @@
         }
 
 
-        // ── Guarantee scroll room for the last section ──
-        // #contact is the final anchor target before the footer. On tall
-        // viewports / shorter screen content, the document may not have
-        // enough height below #contact for the browser to ever scroll its
-        // top edge fully under the fixed navbar — the scroll simply maxes
-        // out partway through the section ("stuck in the middle"). This
-        // adds just enough invisible bottom padding so every anchor,
-        // including the last one, can always reach its scroll-margin-top
-        // position.
-        function ensureLastSectionScrollRoom() {
-            const lastSection = document.getElementById('contact');
-            if (!lastSection) return;
-            const marginTop = parseFloat(getComputedStyle(lastSection).scrollMarginTop) || 0;
-            const targetY = lastSection.offsetTop - marginTop;
-            const maxScrollY = document.documentElement.scrollHeight - window.innerHeight;
-            const shortfall = targetY - maxScrollY;
-            document.body.style.paddingBottom = shortfall > 0 ? `${Math.ceil(shortfall)}px` : '0px';
-        }
-
-        window.addEventListener('load', ensureLastSectionScrollRoom);
 
         // ── Lenis smooth scroll ──
         // Skip entirely if the CDN was blocked (window.Lenis missing) or the
@@ -1952,7 +1932,6 @@
                 if (currentWidth !== lastInnerWidth) {
                     lastInnerWidth = currentWidth;
                     syncNavbarHeight();
-                    ensureLastSectionScrollRoom();
                     if (currentWidth > 768) setMenuOpen(false);
                 }
                 resizeTicking = false;
@@ -2037,14 +2016,7 @@
         function smoothScrollTo(target) {
             if (!target) return;
             // Recompute scroll room synchronously right before scrolling.
-            // Doing this only on 'load'/resize wasn't enough for a click
-            // that happens the instant the page appears (e.g. the hero's
-            // "Contact Me" button) — fonts/images can still be settling,
-            // so the earlier padding calculation could be stale or zero
-            // by the time the very first click fires. Recalculating here
-            // guarantees the last section always has enough room *at the
-            // moment we actually scroll*.
-            ensureLastSectionScrollRoom();
+
             // Was: manually computing an absolute pixel offset
             // (getBoundingClientRect + hardcoded "-75") and calling
             // window.scrollTo. That snapshot-based target could land short
@@ -2103,6 +2075,7 @@
         const sections = ['hero', 'about', 'skills', 'experience', 'projects', 'contact'].map(id => document.getElementById(id));
 
         const navObserver = new IntersectionObserver(entries => {
+            if (atBottom()) { requestAnimationFrame(highlightContact); return; }
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
                     const active = navLinksMap[entry.target.id];
@@ -2128,6 +2101,17 @@
         });
 
         sections.forEach(s => s && navObserver.observe(s));
+
+        // At the very bottom, always highlight Contact (it may never reach the observer band)
+        const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+        const highlightContact = () => {
+            if (!atBottom()) return;
+            [[navLinks, navLinksMap], [mobileNavLinks, mobileNavLinksMap]].forEach(([links, map]) => {
+                links.forEach(l => l.classList.remove('active'));
+                if (map.contact) map.contact.classList.add('active');
+            });
+        };
+        window.addEventListener('scroll', highlightContact, { passive: true });
 
         // ── Shared modal scroll-lock (project modal + resume modal) ──
         // Same technique as the mobile menu: a plain `overflow: hidden` on
